@@ -1,5 +1,5 @@
 {
-  "name": "eve-slack-agent-template",
+  "name": "eve-flight-agent",
   "version": "0.0.0",
   "type": "module",
   "imports": {
@@ -15,6 +15,7 @@
   "dependencies": {
     "@ai-sdk/openai-compatible": "^3.0.103",
     "@chat-adapter/slack": "4.47.0",
+    "@vercel/otel": "^2.3.0",
     "@workflow/world-postgres": "^5.6.3",
     "ai": "7.0.173",
     "chat": "4.47.0",
