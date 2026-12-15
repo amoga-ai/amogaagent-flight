@@ -1,4 +1,4 @@
-# amogaagent boilerplate (Eve) — Flight Booking agent
+# amogaagentcore boilerplate (Eve) — Flight Booking agent
 
 Standard structure for Eve agents that run on their own (as an API on any channel) or natively inside amogaaichat.
 The flight booking agent is the reference example.
