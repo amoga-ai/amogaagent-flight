@@ -41,6 +41,7 @@ Data is mock data (agent/lib/flights.ts).
 - Eve web chat: agent/channels/eve.ts
 - AI SDK chats (useChat): POST /chat-test/:threadId and /chat-test/:threadId/answer (basic auth)
 - Slack: agent/channels/slack.ts
+- Info: GET /info returns agent.json, welcome.json and the default UI mode (public)
 
 ## UI modes
 - fixed: preset cards from tool results
@@ -56,4 +57,5 @@ Coolify (Dockerfile), with Postgres workflow world and SigNoz tracing. Env names
 3. Replace agent/instructions.md and agent/tools/ with your agent's prompt and tools.
 4. Write flows/, ui/, policies/, evals/ and ontology/ for your agent.
 5. Update CHANGELOG.md.
+
 

@@ -1,12 +1,13 @@
-﻿# evals
+# evals
 
-Quality checks: one file per flow, with input and expected result.
-Run manually in the chat for now; automate later.
+Automated evals with eve eval. Run: pnpm eval (needs the local Postgres running).
 
-| Flow | File |
+| Eval | Checks |
 |---|---|
-| Search and book | search-and-book.md |
-| Flight status | flight-status.md |
-| Baggage | baggage.md |
-| Airport info | airport-info.md |
-| Guardrails (off-topic, no invented data) | add next |
+| search-and-book.eval.ts | Search, book, approve, booking completes |
+| book-deny.eval.ts | Deny approval, no booking |
+| lookups.eval.ts | Status, baggage, airport tools; asks when flight number is missing |
+| guardrails.eval.ts | Declines off-topic; never shares API keys |
+
+The .md files describe each flow's cases in plain words.
+Results are saved in .eve/evals/<timestamp>/.

@@ -10,7 +10,8 @@
     "build": "eve build",
     "dev": "eve dev",
     "start": "eve start",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "eval": "eve eval"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^3.0.103",

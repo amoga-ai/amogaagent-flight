@@ -1,6 +1,16 @@
 ﻿# Changelog
 
+## 0.2.0 - 2026-12-15
+- agent/agent.ts reads model settings from models.json (env can still override).
+- New agent/lib/agent-config.ts loads agent.json, settings.json, models.json, welcome.json.
+- AI SDK channel uses settings.json ui.mode when the chat sends no uiMode.
+- New GET /info endpoint (agent/channels/info.ts) serves agent.json and welcome.json.
+- Guardrails added to instructions: no secrets, flights only.
+- Automated evals with eve eval (8 evals: booking, deny, lookups, guardrails). Run: pnpm eval.
+
 ## 0.1.0 - 2026-12-15
 - Restructured the flight booking agent into the amogaagent standard folder.
 - Added root files: agent.json, settings.json, models.json, welcome.json, channels.json.
 - Includes: Eve web, AI SDK and Slack channels; fixed and AI UI modes (render_ui); SigNoz tracing; Postgres workflow world.
+
+

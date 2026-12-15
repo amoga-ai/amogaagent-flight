@@ -1,4 +1,4 @@
-﻿{
+{
   "maxTableRows": 5,
   "maxBookButtons": 3,
   "rateLimit": { "perUserPerMinute": null, "note": "Not set yet" },

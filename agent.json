@@ -1,8 +1,8 @@
-﻿{
+{
   "name": "flight-booking",
   "displayName": "Flight Booking",
   "type": "eve",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Searches flights, checks flight status, baggage and airport info, and books flights with user approval.",
   "boilerplate": "amogaagent",
   "framework": { "name": "eve", "version": "1.11" },

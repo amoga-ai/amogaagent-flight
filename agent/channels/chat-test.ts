@@ -1,9 +1,9 @@
-// agent/channels/chat-test.ts: AI SDK channel for the AI SDK chat. Streams replies, cards (fixed json-render specs, or the AI's render_ui spec in AI UI mode) and booking approvals as AI SDK chunks.
 import { createUIMessageStream, createUIMessageStreamResponse } from "ai";
 import { defineChannel, POST } from "eve/channels";
 import { parseAnswers } from "eve/client";
 import { httpBasic, routeAuth } from "eve/channels/auth";
 import { flightSpec } from "../lib/flight-spec.js";
+import { settings } from "../lib/agent-config.js";
 
 // Flight tools whose results get a fixed card in fixed UI mode.
 const FLIGHT_TOOLS = new Set(["search_flights", "check_flight_status", "get_airport_info", "check_baggage_allowance", "book_flight"]);
@@ -19,9 +19,9 @@ function chatAuth() {
   return [httpBasic({ username: process.env.AGENT_USER ?? "", password: process.env.AGENT_PASSWORD ?? "" })];
 }
 
-// Reads the UI mode sent by the chat proxy; anything else means fixed.
-function readUiMode(value: unknown): UiMode {
-  return value === "ai" ? "ai" : "fixed";
+function readUiMode(value: unknown): "fixed" | "ai" {
+  if (value === "ai" || value === "fixed") return value;
+  return settings.ui.mode;
 }
 
 // Reads the session's recent events and maps each callId to its tool name, so results after an approval keep their tool name.
