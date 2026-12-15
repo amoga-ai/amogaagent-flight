@@ -1,6 +1,6 @@
-﻿# tests
+# tests
 
 Unit and flow tests.
 
-Current: none. Manual eval cases are in evals/.
+Current: none. Automated evals are in evals/ (pnpm eval).
 

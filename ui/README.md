@@ -1,4 +1,4 @@
-﻿# ui
+# ui
 
 UI rendering for this agent. Code lives in agent/lib (Eve needs it there).
 
@@ -33,5 +33,5 @@ Text, Fields, Table, Metric, Buttons, inside a Card with a title.
 
 ## Mode switch
 
-Set in each chat app's agent settings (ui.mode: "fixed" or "ai"), sent with every request. settings.json records the default; the agent does not read it yet.
+Set in each chat app's agent settings (ui.mode: "fixed" or "ai"), sent with every request. If a chat sends no mode, the AI SDK channel uses settings.json (ui.mode). The Eve web chat uses its own setting.
 

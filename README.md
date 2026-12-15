@@ -1,4 +1,4 @@
-﻿# amogaagent boilerplate (Eve) — Flight Booking agent
+# amogaagent boilerplate (Eve) — Flight Booking agent
 
 Standard structure for Eve agents that run on their own (as an API on any channel) or natively inside amogaaichat.
 The flight booking agent is the reference example.
@@ -16,11 +16,11 @@ Data is mock data (agent/lib/flights.ts).
 | settings.json | Defaults: UI mode, approvals, limits |
 | models.json | Model, provider, pricing |
 | welcome.json | Welcome screen and starter prompts |
-| channels.json | Channels: Eve web, AI SDK (/chat-test), Slack |
+| channels.json | Channels: Eve web, AI SDK (/chat-test), Slack, info (GET /info) |
 | flows/ | Use case flows (one file per flow) |
 | ui/ | UI rendering: web fixed cards, AI UI blocks, Slack cards |
 | policies/ | Approvals, guardrails, limits |
-| evals/ | Eval cases per flow |
+| evals/ | Automated evals (eve eval). Run: pnpm eval |
 | ontology/ | Entities and fields |
 | api/, mcp/, skills/, memory/, knowledge/, files/ | Data sources and abilities |
 | sub-agents/, plugins/ | Helper agents and agent plugins |
@@ -36,6 +36,7 @@ Data is mock data (agent/lib/flights.ts).
 2. Start the local Postgres for the workflow world: docker start flight-workflow-pg
 3. Copy .env.example to .env.local and fill in the values
 4. pnpm exec eve start --port 2004
+5. Run evals: pnpm eval
 
 ## Channels
 - Eve web chat: agent/channels/eve.ts
