@@ -10,3 +10,6 @@ dist
 .DS_Store
 *.tsbuildinfo
 .env*.local
+
+# Allow the example env file (names only, no secrets)
+!.env.example

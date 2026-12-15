@@ -1,0 +1,6 @@
+﻿{
+  "maxTableRows": 5,
+  "maxBookButtons": 3,
+  "rateLimit": { "perUserPerMinute": null, "note": "Not set yet" },
+  "cost": { "estimatePerTurnUsd": 0.002, "note": "From SigNoz token usage with qwen3.6-flash" }
+}

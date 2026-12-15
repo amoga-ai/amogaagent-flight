@@ -1,0 +1,6 @@
+﻿{
+  "ui": { "mode": "fixed" },
+  "approvals": { "book_flight": "required" },
+  "limits": { "maxTableRows": 5 },
+  "language": "en"
+}

@@ -1,0 +1,11 @@
+﻿{
+  "provider": "openrouter",
+  "model": "qwen/qwen3.6-flash",
+  "modelEnv": "AGENT_MODEL",
+  "apiKeyEnv": "OPENROUTER_API_KEY",
+  "contextWindowTokens": 128000,
+  "options": { "parallelToolCalls": false },
+  "fallback": null,
+  "pricingPer1MTokensUsd": { "input": 0.1875, "output": 1.125 },
+  "source": "agent/agent.ts"
+}

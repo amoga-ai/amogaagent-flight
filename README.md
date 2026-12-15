@@ -1,34 +1,59 @@
-This is a Slack agent template for [eve](https://eve.dev).
+﻿# amogaagent boilerplate (Eve) — Flight Booking agent
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?connect=%5B%7B%22type%22%3A%22slack%22%2C%22env%22%3A%22SLACK_CONNECTOR%22%2C%22triggers%22%3Atrue%2C%22triggerPath%22%3A%22%2Feve%2Fv1%2Fslack%22%7D%5D&demo-description=An%20eve%20template%20for%20Slack%20agents%20with%20webhook%20handling%2C%20Vercel%20Connect%2C%20a%20starter%20agent%2C%20and%20an%20example%20tool%20ready%20to%20deploy%20on%20Vercel.&demo-image=https%3A%2F%2Fimages.ctfassets.net%2Fe5382hct74si%2F2mBY0MIfBcFytW99mnvinL%2Ffc3917c584ab1389af305788b8050f5d%2Fimage__1_.png&demo-title=eve%20Slack%20Agent&demo-url=https%3A%2F%2Fvercel.com%2Fkb%2Fguide%2Feve-slack-agent-starter&project-name=eve%20Slack%20Agent&repository-name=eve-slack-agent&repository-url=https%3A%2F%2Fgithub.com%2Fvercel%2Feve%2Ftree%2Fmain%2Fapps%2Ftemplates%2Feve-slack-agent-template)
+Standard structure for Eve agents that run on their own (as an API on any channel) or natively inside amogaaichat.
+The flight booking agent is the reference example.
 
-## Getting Started
+## What this agent does
+Searches flights, checks flight status, baggage and airport info, and books flights with user approval.
+Data is mock data (agent/lib/flights.ts).
 
-First, install dependencies, link the project, and pull environment variables:
+## Structure
 
-```bash
-pnpm install
-vercel link
-vercel env pull
-```
+| Path | Purpose |
+|---|---|
+| agent/ | Eve code (names fixed by Eve): instructions.md, tools/, channels/, instrumentation/, lib/, agent.ts |
+| agent.json | Identity: name, type, version |
+| settings.json | Defaults: UI mode, approvals, limits |
+| models.json | Model, provider, pricing |
+| welcome.json | Welcome screen and starter prompts |
+| channels.json | Channels: Eve web, AI SDK (/chat-test), Slack |
+| flows/ | Use case flows (one file per flow) |
+| ui/ | UI rendering: web fixed cards, AI UI blocks, Slack cards |
+| policies/ | Approvals, guardrails, limits |
+| evals/ | Eval cases per flow |
+| ontology/ | Entities and fields |
+| api/, mcp/, skills/, memory/, knowledge/, files/ | Data sources and abilities |
+| sub-agents/, plugins/ | Helper agents and agent plugins |
+| adapter/ | How chats connect to this agent (eve, ai-sdk, Slack) |
+| observability/ | Tracing settings (code in agent/instrumentation) |
+| users/, groups/, logs/ | Settings only; live data in Postgres and SigNoz |
+| tests/ | Tests |
+| CHANGELOG.md | Version history |
+| .env.example | Env names only |
 
-Then, run the development server:
+## Run locally
+1. pnpm install
+2. Start the local Postgres for the workflow world: docker start flight-workflow-pg
+3. Copy .env.example to .env.local and fill in the values
+4. pnpm exec eve start --port 2004
 
-```bash
-pnpm dev
-```
+## Channels
+- Eve web chat: agent/channels/eve.ts
+- AI SDK chats (useChat): POST /chat-test/:threadId and /chat-test/:threadId/answer (basic auth)
+- Slack: agent/channels/slack.ts
 
-You can start editing the agent by modifying `agent/agent.ts`. Its behavior is defined in `agent/instructions.md`, and tools live in `agent/tools/`. The agent auto-updates as you edit the files.
+## UI modes
+- fixed: preset cards from tool results
+- ai: the agent draws cards with the render_ui tool
+The mode is set in each chat app's agent settings.
 
-This project uses the eve framework's bundled guides — see `node_modules/eve/docs/` after installing dependencies.
+## Deploy
+Coolify (Dockerfile), with Postgres workflow world and SigNoz tracing. Env names are in .env.example; values only in Coolify.
 
-## Learn More
+## New agent from this boilerplate
+1. Copy this repo and rename it (eve-<agent-name>).
+2. Update agent.json, package.json name, models.json, welcome.json.
+3. Replace agent/instructions.md and agent/tools/ with your agent's prompt and tools.
+4. Write flows/, ui/, policies/, evals/ and ontology/ for your agent.
+5. Update CHANGELOG.md.
 
-To learn more about eve, take a look at the following resources:
-
-- [eve documentation](https://eve.dev/docs) - learn about eve features and API.
-- [Vercel Connect](https://vercel.com/docs) - manages the Slack channel's credentials in this template.
-
-You can check out [the eve GitHub repository](https://github.com/vercel/eve) - your feedback and contributions are welcome!
-
-<img width="1552" height="1013" alt="Image Edit Request" src="https://github.com/user-attachments/assets/115c947d-1b7d-4464-8d57-91f2dd8758f0" />
