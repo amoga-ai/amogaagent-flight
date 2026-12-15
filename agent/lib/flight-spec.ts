@@ -37,7 +37,7 @@ function bookingSpec(output: any): Spec {
   ] as [string, unknown][]).filter(([, v]) => v !== undefined && v !== null);
   const elements: Spec["elements"] = {
     card: { type: "Card", props: { title: output?.success === false ? "Booking failed" : "Booking confirmed" }, children: ["grid"] },
-    grid: { type: "Grid", props: { columns: 3 }, children: shown.map((_, i) => `m${i}`) },
+    grid: { type: "Grid", props: { columns: 2 }, children: shown.map((_, i) => `m${i}`) },
   };
   shown.forEach(([label, value], i) => {
     elements[`m${i}`] = { type: "MetricCard", props: { label, value: String(value) }, children: [] };
