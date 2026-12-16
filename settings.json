@@ -1,5 +1,6 @@
 {
   "agentType": "ai",
+  "observability": { "enabled": true, "spans": ["agent"] },
   "ui": { "mode": "fixed" },
   "agui": { "enabled": true },
   "approvals": { "book_flight": "required" },
