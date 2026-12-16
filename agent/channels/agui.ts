@@ -113,7 +113,7 @@ async function* toAgUi(
             toolCallId: data.callId ?? pendingCalls[pendingCalls.length - 1],
             title: data.request.title ?? "",
             prompt: data.request.prompt,
-            options: data.request.options.map((o: { id: string; label: string }) => ({ id: o.id, label: o.label })),
+            options: data.request.options.map((o: { id: string; label: string; style?: string }) => ({ id: o.id, label: o.label, style: o.style })),
           },
         };
       }
