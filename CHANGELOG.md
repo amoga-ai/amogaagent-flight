@@ -1,4 +1,9 @@
-﻿# Changelog
+# Changelog
+
+## 0.3.0 - 2026-12-15
+- AG-UI channel (agent/channels/agui.ts): POST /agui streams AG-UI events (run, text, tool calls, results, approval_request, run finished).
+- Approvals over AG-UI: CUSTOM approval_request event (with toolCallId); resume with forwardedProps.answer.
+- On/off switch: settings.json agui.enabled.
 
 ## 0.2.0 - 2026-12-15
 - agent/agent.ts reads model settings from models.json (env can still override).

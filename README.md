@@ -43,6 +43,7 @@ Data is mock data (agent/lib/flights.ts).
 - AI SDK chats (useChat): POST /chat-test/:threadId and /chat-test/:threadId/answer (basic auth)
 - Slack: agent/channels/slack.ts
 - Info: GET /info returns agent.json, welcome.json and the default UI mode (public)
+- AG-UI: POST /agui (basic auth) takes an AG-UI RunAgentInput and streams AG-UI events. On/off: settings.json agui.enabled. Approvals arrive as a CUSTOM approval_request event; resume with forwardedProps.answer { interactionId, optionId }.
 
 ## UI modes
 - fixed: preset cards from tool results

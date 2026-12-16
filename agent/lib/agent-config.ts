@@ -17,6 +17,7 @@ export type Models = {
 
 export type Settings = {
   ui: { mode: "fixed" | "ai" };
+  agui?: { enabled: boolean };
   approvals?: Record<string, string>;
   limits?: { maxTableRows?: number };
   language?: string;
