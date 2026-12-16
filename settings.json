@@ -1,4 +1,5 @@
 {
+  "agentType": "ai",
   "ui": { "mode": "fixed" },
   "agui": { "enabled": true },
   "approvals": { "book_flight": "required" },

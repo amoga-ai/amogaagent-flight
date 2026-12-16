@@ -18,6 +18,7 @@ export type Models = {
 export type Settings = {
   ui: { mode: "fixed" | "ai" };
   agui?: { enabled: boolean };
+  agentType?: "ai" | "bot";
   approvals?: Record<string, string>;
   limits?: { maxTableRows?: number };
   language?: string;
