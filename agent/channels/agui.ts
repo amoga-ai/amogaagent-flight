@@ -2,6 +2,7 @@ import { defineChannel, POST } from "eve/channels";
 import { parseAnswers } from "eve/client";
 import { httpBasic, routeAuth } from "eve/channels/auth";
 import { settings } from "../lib/agent-config.js";
+import { runBotAgUi } from "../lib/bot-flows/agui-bot.js";
 
 // AG-UI channel: POST /agui takes an AG-UI RunAgentInput and streams AG-UI events (SSE).
 // Approvals: sent as a CUSTOM "approval_request" event; the chat resumes with forwardedProps.answer.
@@ -14,7 +15,7 @@ type RunAgentInput = {
   threadId?: string;
   runId?: string;
   messages?: { id?: string; role?: string; content?: unknown }[];
-  forwardedProps?: { uiMode?: unknown; answer?: { interactionId?: string; optionId?: string } };
+  forwardedProps?: { uiMode?: unknown; answer?: { interactionId?: string; optionId?: string; text?: string } };
 };
 
 // Same login as the other web channels (AGENT_USER / AGENT_PASSWORD).
@@ -156,6 +157,14 @@ export default defineChannel({
       const threadId = typeof input.threadId === "string" ? input.threadId.trim() : "";
       if (!threadId) return Response.json({ error: "threadId is required" }, { status: 400 });
       const runId = input.runId ?? crypto.randomUUID();
+      if (settings.agentType === "bot") {
+        return sse(runBotAgUi({
+          threadId,
+          runId,
+          message: lastUserText(input.messages ?? []),
+          answer: input.forwardedProps?.answer,
+        }));
+      }
       const uiMode = readUiMode(input.forwardedProps?.uiMode);
       const context = uiMode === "ai" ? [AI_UI_CONTEXT] : undefined;
 
