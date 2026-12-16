@@ -13,3 +13,5 @@ dist
 
 # Allow the example env file (names only, no secrets)
 !.env.example
+
+.output.eve-backup-*/
