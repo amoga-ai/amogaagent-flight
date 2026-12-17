@@ -12,7 +12,9 @@ import {
   ACTION_ANSWER, ACTION_SEND, answeredCard, genericCard, questionCard, sendButtons, toolStatus, type QuestionOption,
 } from "../lib/ui/slack-templates.js";
 
+// Any Chat SDK thread (message handlers and button events use different generic types).
 type AnyThread = Thread<any, any>;
+
 const ux = channelUx("slack");
 const isBot = settings.agentType === "bot";
 
@@ -33,6 +35,18 @@ const parse = (value: unknown) => {
 };
 // Removes the bot mention ("<@U123>") from the message text.
 const clean = (text: string) => text.replace(/<@[A-Z0-9]+>/g, "").trim();
+
+// Eve auth for Slack turns: the Slack app is the principal (anyone in the thread can continue or approve);
+// the user who acted is kept as an attribute. Slack's signature was already checked by Chat SDK.
+function slackAuth(userId: string | undefined) {
+  return {
+    authenticator: "slack-agui",
+    principalType: "channel",
+    principalId: "slack-agui",
+    subject: userId,
+    attributes: { platform: "slack", slackUserId: userId ?? "" },
+  };
+}
 
 // Posts a question or approval card and remembers it until it's answered.
 async function ask(thread: AnyThread, value: any, tools: Map<string, { name: string; args: string }>) {
@@ -106,7 +120,7 @@ async function render(thread: AnyThread, events: AsyncIterable<AgUiEvent>) {
 }
 
 // Runs one turn (new message or answer) for this Slack thread and renders it.
-async function turn(thread: AnyThread, input: { message?: string; answer?: Answer }) {
+async function turn(thread: AnyThread, input: { message?: string; answer?: Answer; userId?: string }) {
   const threadId = `slack-${thread.id}`.replace(/[^A-Za-z0-9_-]/g, "-");
   const runId = crypto.randomUUID();
   if (ux.showThinking) await thread.startTyping("Working…").catch(() => {});
@@ -119,7 +133,7 @@ async function turn(thread: AnyThread, input: { message?: string; answer?: Answe
   // AI agents answer approvals with a button; a typed reply is just a new message.
   const answer = input.answer?.optionId ? { interactionId: input.answer.interactionId, optionId: input.answer.optionId } : undefined;
   const message = answer ? undefined : input.message ?? input.answer?.text ?? "";
-  await render(thread, await runAiTurn(routeCtx, { threadId, runId, uiMode: ux.ui, message, answer }));
+  await render(thread, await runAiTurn(routeCtx, { threadId, runId, uiMode: ux.ui, message, answer, auth: slackAuth(input.userId) }));
 }
 
 let bot: Chat | null = null;
@@ -139,7 +153,7 @@ function getBot(): Chat {
   // @mention: follow the whole thread from now on, then answer.
   bot.onNewMention(async (thread, message) => {
     await thread.subscribe();
-    await turn(thread, { message: clean(message.text) });
+    await turn(thread, { message: clean(message.text), userId: message.author.userId });
   });
 
   // Replies in a followed thread: answer an open text question, or start a new turn.
@@ -152,10 +166,10 @@ function getBot(): Chat {
       pending.delete(key);
       const text = clean(message.text);
       await open.edit(answeredCard({ prompt: open.prompt, details: open.details, answer: text, by: message.author.userId }));
-      await turn(thread, { answer: { interactionId: open.interactionId, text } });
+      await turn(thread, { answer: { interactionId: open.interactionId, text }, userId: message.author.userId });
       return;
     }
-    await turn(thread, { message: clean(message.text) });
+    await turn(thread, { message: clean(message.text), userId: message.author.userId });
   });
 
   // Button clicks: answer a question, or send a message (e.g. "Book flight UA543").
@@ -165,7 +179,7 @@ function getBot(): Chat {
     if (event.actionId.startsWith(ACTION_SEND)) {
       const text = event.value ?? "";
       await thread.post({ markdown: `💬 <@${event.user.userId}>: ${text}` });
-      await turn(thread, { message: text });
+      await turn(thread, { message: text, userId: event.user.userId });
       return;
     }
     if (event.actionId.startsWith(ACTION_ANSWER)) {
@@ -179,7 +193,7 @@ function getBot(): Chat {
       textQuestion.delete(thread.id);
       const label = open.options.find((o) => o.id === optionId)?.label ?? optionId;
       await open.edit(answeredCard({ prompt: open.prompt, details: open.details, answer: label, optionId, by: event.user.userId }));
-      await turn(thread, { answer: { interactionId: open.interactionId, optionId } });
+      await turn(thread, { answer: { interactionId: open.interactionId, optionId }, userId: event.user.userId });
     }
   });
 
