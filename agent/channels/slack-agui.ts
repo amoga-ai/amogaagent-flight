@@ -85,7 +85,8 @@ async function render(thread: AnyThread, events: AsyncIterable<AgUiEvent>) {
         const entry: { name: string; args: string; status?: { edit: (m: any) => Promise<unknown> } } = { name, args: "" };
         tools.set(e.toolCallId, entry);
         // Bots send cards as tool calls; only AI tools get a status line.
-        if (!isBot && ux.showToolStatus && name !== "render_ui") entry.status = await thread.post(toolStatus(name, "running"));
+        const internal = name.startsWith("eve_");
+        if (!isBot && ux.showToolStatus && name !== "render_ui" && !internal) entry.status = await thread.post(toolStatus(name, "running"));
         break;
       }
       case "TOOL_CALL_ARGS": {
@@ -130,10 +131,12 @@ async function turn(thread: AnyThread, input: { message?: string; answer?: Answe
     return;
   }
   if (!routeCtx) throw new Error("Slack channel: no Eve route context yet");
-  // AI agents answer approvals with a button; a typed reply is just a new message.
-  const answer = input.answer?.optionId ? { interactionId: input.answer.interactionId, optionId: input.answer.optionId } : undefined;
-  const message = answer ? undefined : input.message ?? input.answer?.text ?? "";
-  await render(thread, await runAiTurn(routeCtx, { threadId, runId, uiMode: ux.ui, message, answer, auth: slackAuth(input.userId) }));
+  // Answers (button or typed text) resume the open question; anything else is a new message.
+  await render(thread, await runAiTurn(routeCtx, {
+    threadId, runId, uiMode: ux.ui, auth: slackAuth(input.userId),
+    message: input.answer ? undefined : input.message ?? "",
+    answer: input.answer,
+  }));
 }
 
 let bot: Chat | null = null;

@@ -73,11 +73,11 @@ export default defineChannel({
 
       const uiMode = readUiMode(input.forwardedProps?.uiMode);
 
-      // Resume after an approval.
-      if (answer?.interactionId && answer.optionId) {
+      // Resume after an answer: a button (optionId) or typed text.
+      if (answer?.interactionId && (answer.optionId || answer.text)) {
         const events = await runAiTurn(ctx as unknown as EveRouteCtx, {
           threadId, runId, uiMode, auth, signal: request.signal,
-          answer: { interactionId: answer.interactionId, optionId: answer.optionId },
+          answer: { interactionId: answer.interactionId, optionId: answer.optionId, text: answer.text },
         });
         return sse(events);
       }
