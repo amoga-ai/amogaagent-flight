@@ -1,9 +1,9 @@
 {
-  "name": "flight-booking",
-  "displayName": "Flight Booking",
+  "name": "agentcore-template",
+  "displayName": "Agent Core Template",
   "type": "eve",
-  "version": "0.3.0",
-  "description": "Searches flights, checks flight status, baggage and airport info, and books flights with user approval.",
+  "version": "0.5.0",
+  "description": "Template for amoga agents: AG-UI for web, AI SDK, Slack and Telegram, bot flows, approvals and observability. Copy it and add your own tools, cards and instructions.",
   "boilerplate": "amogaagent",
   "framework": { "name": "eve", "version": "1.11" },
   "runModes": ["api", "native"],

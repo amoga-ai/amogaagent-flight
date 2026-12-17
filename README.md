@@ -1,11 +1,10 @@
-# amogaagentcore boilerplate (Eve) — Flight Booking agent
+# amogaagentcore — Eve agent template
 
 Standard structure for Eve agents that run on their own (as an API on any channel) or natively inside amogaaichat.
-The flight booking agent is the reference example.
+Copy this template to build a new agent. Real agents built from it: amogaagent-flight (AI) and amogaagent-woo-sales (bot).
 
 ## What this agent does
-Searches flights, checks flight status, baggage and airport info, and books flights with user approval.
-Data is mock data (agent/lib/flights.ts).
+The template ships no agent tools. Add tools in agent/tools, chat cards in agent/lib/agent-cards.ts, and bot flows in botflows/.
 
 ## Structure
 
@@ -33,7 +32,7 @@ Data is mock data (agent/lib/flights.ts).
 
 ## Run locally
 1. pnpm install
-2. Start the local Postgres for the workflow world: docker start flight-workflow-pg
+2. Start your local Postgres for the workflow world, e.g. docker start agent-workflow-pg
 3. Copy .env.example to .env.local and fill in the values
 4. pnpm exec eve start --port 2004
 5. Run evals: pnpm eval

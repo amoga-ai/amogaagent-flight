@@ -1,10 +1,7 @@
 {
-  "title": "Flight Booking",
-  "subtitle": "Search, check and book flights.",
+  "title": "My Agent",
+  "subtitle": "Describe what this agent helps with.",
   "starterPrompts": [
-    "Find flights from Toronto to New York tomorrow",
-    "What's the status of flight UA880?",
-    "What's the baggage allowance on Air Canada?",
-    "Tell me about JFK airport"
+    "What can you help me with?"
   ]
 }

@@ -4,6 +4,6 @@ External API connections the agent uses.
 
 | Data | Source | Code |
 |---|---|---|
-| Flights, status, baggage, airports | Mock data (no real API yet) | agent/lib/flights.ts |
+| (none yet) | Add each API client here | agent/lib/<client>.ts |
 
-To use a real flight API: add the client in agent/lib, list it here, and add its env names to .env.example.
+To add an API: put the client in agent/lib, list it here, and add its env names to .env.example.

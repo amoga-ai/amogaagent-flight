@@ -4,17 +4,13 @@ UI rendering for this agent. Code lives in agent/lib (Eve needs it there).
 
 | Where | How it works | Code |
 |---|---|---|
-| Web chats, fixed mode | Preset json-render cards from tool results | agent/lib/flight-spec.ts |
+| Web chats, fixed mode | Preset cards from tool results | Each agent's own (e.g. flight-spec.ts in amogaagent-flight) |
 | Web chats, AI mode | Agent calls render_ui with blocks from the catalog | agent/tools/render_ui.ts, agent/lib/ui-catalog.ts |
 | Slack | Chat SDK cards per tool + approval card | agent/lib/cards.ts |
 
-## Web fixed cards (flight-spec.ts)
+## Web fixed cards
 
-| Tool | Card |
-|---|---|
-| search_flights | Flight table (Flight, Airline, Departs, Arrives, Price, Status) |
-| book_flight | Booking card (metrics grid) |
-| Other tools | Generic Field/Value table |
+Each agent provides its own fixed web cards. The template has none. See amogaagent-flight (flight-spec.ts) for an example.
 
 ## Web AI UI blocks (ui-catalog.ts)
 
@@ -22,14 +18,7 @@ Text, Fields, Table, Metric, Buttons, inside a Card with a title.
 
 ## Slack cards (cards.ts)
 
-| Tool | Card |
-|---|---|
-| search_flights | Flight list (airline, number, price, times, status) |
-| book_flight | Booking confirmed (confirmation, flight, passenger, seat) |
-| check_flight_status | Status (airline, route, times, terminal, gate) |
-| get_airport_info | Airport (city, time zone, terminals, delay) or "not found" |
-| check_baggage_allowance | Baggage (carry-on, checked, max weight, oversize fee) |
-| book_flight approval | Confirm booking (flight, passenger, seat, price) |
+Chat channel cards (Slack, Telegram) come from agent/lib/agent-cards.ts: toolCard, approvalDetails and toolActions. The template ships them empty, so bots fall back to the generic card and AI agents show only tool status and text.
 
 ## Mode switch
 

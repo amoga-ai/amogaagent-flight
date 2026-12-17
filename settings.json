@@ -3,12 +3,12 @@
   "observability": { "enabled": true, "spans": ["agent"] },
   "ui": { "mode": "fixed" },
   "agui": { "enabled": true },
-  "approvals": { "book_flight": "required" },
+  "approvals": {},
   "limits": { "maxTableRows": 5 },
   "language": "en",
   "channels": {
-    "web":   { "enabled": true, "ui": "fixed" },
-    "slack": { "enabled": true, "ui": "fixed", "showToolStatus": true, "showThinking": true, "accent": "#7c3aed" },
+    "web":      { "enabled": true, "ui": "fixed" },
+    "slack":    { "enabled": true, "ui": "fixed", "showToolStatus": true, "showThinking": true, "accent": "#7c3aed" },
     "telegram": { "enabled": true, "ui": "fixed", "showToolStatus": true, "showThinking": true }
   }
 }
