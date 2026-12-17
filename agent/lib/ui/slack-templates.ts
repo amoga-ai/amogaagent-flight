@@ -52,7 +52,8 @@ export function answeredCard(opts: { prompt: string; details?: CardElement | nul
   const who = opts.by ? ` by <@${opts.by}>` : "";
   const children: CardChild[] = [];
   if (opts.details) children.push(...opts.details.children, Divider());
-  children.push(CardText(`${icon} ${opts.answer}${who}`, { style: "muted" }));
+  const result = approved ? "Approved" : denied ? "Denied" : opts.answer;
+  children.push(CardText(`${icon} ${result}${who}`, { style: "muted" }));
   return Card({ title: opts.details?.title ?? opts.prompt, children });
 }
 

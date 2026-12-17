@@ -24,6 +24,7 @@ let routeCtx: EveRouteCtx | null = null;
 // Open questions, keyed by a short id carried in the button value (Slack button values are size-limited).
 type Pending = { interactionId: string; prompt: string; details: CardElement | null; options: QuestionOption[]; edit: (card: CardElement) => Promise<unknown> };
 const pending = new Map<string, Pending>();
+const statusLines = new Map<string, { edit: (m: any) => Promise<unknown> }>();
 // Open text questions per Slack thread: the next reply in that thread answers it.
 const textQuestion = new Map<string, string>();
 
@@ -86,7 +87,12 @@ async function render(thread: AnyThread, events: AsyncIterable<AgUiEvent>) {
         tools.set(e.toolCallId, entry);
         // Bots send cards as tool calls; only AI tools get a status line.
         const internal = name.startsWith("eve_");
-        if (!isBot && ux.showToolStatus && name !== "render_ui" && !internal) entry.status = await thread.post(toolStatus(name, "running"));
+        const existing = statusLines.get(e.toolCallId);
+        if (existing) entry.status = existing;
+        else if (!isBot && ux.showToolStatus && name !== "render_ui" && !internal) {
+          entry.status = await thread.post(toolStatus(name, "running"));
+          statusLines.set(e.toolCallId, entry.status);
+        }
         break;
       }
       case "TOOL_CALL_ARGS": {
@@ -100,6 +106,7 @@ async function render(thread: AnyThread, events: AsyncIterable<AgUiEvent>) {
         const output = parse(e.content);
         const failed = !!output && typeof output === "object" && Object.keys(output).length === 1 && "outcome" in output;
         await tool.status?.edit(toolStatus(tool.name, failed ? "failed" : "done"));
+        statusLines.delete(e.toolCallId);
         if (failed || tool.name === "render_ui") break; // fixed mode: AI layouts are not drawn in Slack
         // Agent card by tool name; bots fall back to the generic card.
         const card = flightCard(tool.name, output) ?? (isBot ? genericCard(tool.name, output, settings.limits?.maxTableRows ?? 10) : null);
