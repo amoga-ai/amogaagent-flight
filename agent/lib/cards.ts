@@ -121,3 +121,10 @@ export function approvalCard(toolName: string, rawInput: unknown): CardElement |
     ],
   });
 }
+
+// Book buttons for a search result (shown under the flights card).
+export function flightActions(toolName: string, rawOutput: unknown): { label: string; text: string }[] {
+  if (toolName !== "search_flights") return [];
+  const flights = (unwrap(rawOutput).flights as Json[] | undefined) ?? [];
+  return flights.map((f) => ({ label: `Book ${f.flightNumber}`, text: `Book flight ${f.flightNumber}` }));
+}
