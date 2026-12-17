@@ -1,4 +1,4 @@
-// Standard Slack UX templates (Chat SDK cards → Block Kit): tool status, question/approval, answered state, send buttons, generic card.
+// Standard Slack UX templates (Chat SDK cards → Block Kit): tool call box, question/approval, answered state, send buttons, footer, generic card.
 import { Actions, Button, Card, CardText, Divider, Field, Fields, Table, type CardChild, type CardElement } from "chat";
 
 export const ACTION_ANSWER = "agui_answer"; // button answers a question: value "<key>|<optionId>"
@@ -9,11 +9,29 @@ export type QuestionOption = { id: string; label: string; style?: string };
 const show = (v: unknown) => (v === undefined || v === null || v === "" ? undefined : String(v));
 const human = (name: string) => name.replace(/[_-]+/g, " ");
 
-// Tool status line, posted when a tool starts and edited when it ends.
-export function toolStatus(name: string, state: "running" | "done" | "failed") {
-  if (state === "running") return { markdown: `⏳ _${human(name)}…_` };
-  if (state === "done") return { markdown: `✅ _${human(name)}_ · done` };
-  return { markdown: `⚠️ _${human(name)}_ · failed` };
+// Short summary of a tool's input, e.g. `from: SFO`  `to: LAX`  `date: 2026-12-20`.
+function inputSummary(input: unknown) {
+  if (!input || typeof input !== "object") return "";
+  return Object.entries(input as Record<string, unknown>)
+    .filter(([, v]) => v !== null && v !== undefined && v !== "" && typeof v !== "object")
+    .slice(0, 4)
+    .map(([k, v]) => `\`${k}: ${String(v).slice(0, 40)}\``)
+    .join("  ");
+}
+
+// Tool call box: name, state and a short summary of the input. Posted when the call starts, edited when it ends.
+export function toolBox(name: string, state: "running" | "done" | "failed", input?: unknown): CardElement {
+  const icon = state === "running" ? "⏳" : state === "done" ? "✅" : "⚠️";
+  const children: CardChild[] = [CardText(`${icon} *\`${name}\`*   _tool call · ${state === "running" ? "running" : state}_`)];
+  const summary = inputSummary(input);
+  if (summary) children.push(CardText(summary, { style: "muted" }));
+  return Card({ children });
+}
+
+// Footer for the last card of a turn: tools used and how long the turn took, e.g. "search_flights · book_flight · 3.4s".
+export function footer(tools: string[], ms: number) {
+  const list = [...new Set(tools)].join(" · ");
+  return CardText(`${list ? `${list} · ` : ""}${(ms / 1000).toFixed(1)}s`, { style: "muted" });
 }
 
 // Question or approval: optional details (e.g. booking fields), the prompt, then buttons or a "reply in thread" hint.
@@ -44,15 +62,15 @@ export function questionCard(opts: {
   return Card({ title: opts.details?.title ?? opts.prompt, children });
 }
 
-// The same card after a click or reply: buttons replaced by the answer and who gave it.
+// The same card after a click or reply: buttons replaced by the result and who gave it ("Approved by @user").
 export function answeredCard(opts: { prompt: string; details?: CardElement | null; answer: string; optionId?: string; by?: string }): CardElement {
   const denied = ["deny", "cancel", "reject"].includes(opts.optionId ?? "");
   const approved = opts.optionId === "approve";
   const icon = approved ? "✅" : denied ? "❌" : "💬";
+  const result = approved ? "Approved" : denied ? "Denied" : opts.answer;
   const who = opts.by ? ` by <@${opts.by}>` : "";
   const children: CardChild[] = [];
   if (opts.details) children.push(...opts.details.children, Divider());
-  const result = approved ? "Approved" : denied ? "Denied" : opts.answer;
   children.push(CardText(`${icon} ${result}${who}`, { style: "muted" }));
   return Card({ title: opts.details?.title ?? opts.prompt, children });
 }

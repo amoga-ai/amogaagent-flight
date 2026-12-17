@@ -1,6 +1,6 @@
 // Slack channel over AG-UI: Slack (Chat SDK) → the agent's AG-UI events (AI or bot) → standard Slack templates.
-// UX comes from settings.json channels.slack (enabled, ui, showToolStatus, showThinking).
-import { createSlackAdapter } from "@chat-adapter/slack";
+// UX from settings.json channels.slack: tool boxes, streamed text, "thinking" block, coloured card edges, footer.
+import { cardToBlockKit, cardToFallbackText, createSlackAdapter } from "@chat-adapter/slack";
 import { createMemoryState } from "@chat-adapter/state-memory";
 import { Chat, type CardElement, type Thread } from "chat";
 import { defineChannel, POST } from "eve/channels";
@@ -9,26 +9,33 @@ import { runAiTurn, type AgUiEvent, type EveRouteCtx } from "../lib/agui/events.
 import { runBotAgUi } from "../lib/bot-flows/agui-bot.js";
 import { approvalCard, flightActions, flightCard } from "../lib/cards.js";
 import {
-  ACTION_ANSWER, ACTION_SEND, answeredCard, genericCard, questionCard, sendButtons, toolStatus, type QuestionOption,
+  ACTION_ANSWER, ACTION_SEND, answeredCard, footer, genericCard, questionCard, sendButtons, toolBox, type QuestionOption,
 } from "../lib/ui/slack-templates.js";
 
 // Any Chat SDK thread (message handlers and button events use different generic types).
 type AnyThread = Thread<any, any>;
+// A posted Slack card we can edit later.
+type Sent = { edit: (card: CardElement, color?: string) => Promise<unknown> };
 
 const ux = channelUx("slack");
 const isBot = settings.agentType === "bot";
+
+// Card edge colours (Slack attachment colour).
+const COLOR = { accent: ux.accent, running: "#9ca3af", done: "#2eb886", failed: "#e01e5a", approved: "#2eb886", denied: "#e01e5a", answered: "#9ca3af" };
 
 // Eve route context of the latest request (from / attachSession), used inside the Chat SDK handlers.
 let routeCtx: EveRouteCtx | null = null;
 
 // Open questions, keyed by a short id carried in the button value (Slack button values are size-limited).
-type Pending = { interactionId: string; prompt: string; details: CardElement | null; options: QuestionOption[]; edit: (card: CardElement) => Promise<unknown> };
+type Pending = { interactionId: string; prompt: string; details: CardElement | null; options: QuestionOption[]; sent: Sent };
 const pending = new Map<string, Pending>();
-const statusLines = new Map<string, { edit: (m: any) => Promise<unknown> }>();
 // Open text questions per Slack thread: the next reply in that thread answers it.
 const textQuestion = new Map<string, string>();
+// Tool call boxes kept across turns (an approval pauses the turn; the resumed turn updates the same box).
+const toolBoxes = new Map<string, { sent: Sent; args: string }>();
 
 type Answer = { interactionId: string; optionId?: string; text?: string };
+type ToolEntry = { name: string; args: string; box?: Sent; show: boolean };
 
 const parse = (value: unknown) => {
   if (typeof value !== "string") return value;
@@ -49,50 +56,131 @@ function slackAuth(userId: string | undefined) {
   };
 }
 
+// ---------- Slack API (for coloured card edges, which Chat SDK can't post) ----------
+
+async function slackApi(method: string, body: Record<string, unknown>) {
+  const res = await fetch(`https://slack.com/api/${method}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${process.env.AGUI_SLACK_BOT_TOKEN}`, "Content-Type": "application/json; charset=utf-8" },
+    body: JSON.stringify(body),
+  });
+  const json = (await res.json()) as { ok: boolean; error?: string; ts?: string };
+  if (!json.ok) throw new Error(`Slack ${method} failed: ${json.error}`);
+  return json;
+}
+
+// Chat SDK Slack thread ids look like "slack:<channel>:<thread ts>".
+function slackTarget(thread: AnyThread) {
+  const [, channel, threadTs] = thread.id.split(":");
+  return { channel, threadTs };
+}
+
+// Posts a card with a coloured left edge in the thread; returns a handle to edit it (blocks and colour).
+async function postCard(thread: AnyThread, card: CardElement, color: string): Promise<Sent> {
+  const { channel, threadTs } = slackTarget(thread);
+  const attachment = (c: CardElement, col: string) => [{ color: col, blocks: cardToBlockKit(c), fallback: cardToFallbackText(c) }];
+  const res = await slackApi("chat.postMessage", { channel, thread_ts: threadTs, attachments: attachment(card, color) });
+  return {
+    edit: (next, nextColor) => slackApi("chat.update", { channel, ts: res.ts, attachments: attachment(next, nextColor ?? color) }),
+  };
+}
+
+// ---------- streamed text ----------
+
+// A text stream we can push into while Chat SDK posts it live to Slack.
+function textStream() {
+  const chunks: string[] = [];
+  let done = false;
+  let wake: (() => void) | null = null;
+  const notify = () => { wake?.(); wake = null; };
+  const iterable: AsyncIterable<string> = {
+    async *[Symbol.asyncIterator]() {
+      while (true) {
+        if (chunks.length) { yield chunks.shift()!; continue; }
+        if (done) return;
+        await new Promise<void>((resolve) => (wake = resolve));
+      }
+    },
+  };
+  return { iterable, push: (text: string) => { chunks.push(text); notify(); }, end: () => { done = true; notify(); } };
+}
+
+// ---------- questions ----------
+
 // Posts a question or approval card and remembers it until it's answered.
-async function ask(thread: AnyThread, value: any, tools: Map<string, { name: string; args: string }>) {
+async function ask(thread: AnyThread, value: any, tools: Map<string, ToolEntry>) {
   const key = crypto.randomUUID().slice(0, 8);
   const tool = value.toolCallId ? tools.get(value.toolCallId) : undefined;
   const details = tool ? approvalCard(tool.name, parse(tool.args)) : null;
   const prompt = String(value.prompt || "Please choose");
   const options: QuestionOption[] = value.options ?? [];
   const textAnswer = value.input === "text" || options.length === 0;
-  const sent = await thread.post(questionCard({ prompt, options, key, details, textAnswer }));
-  pending.set(key, { interactionId: value.interactionId, prompt, details, options, edit: (card) => sent.edit(card) });
+  const card = questionCard({ prompt, options, key, details, textAnswer });
+  const sent = await postCard(thread, card, COLOR.accent);
+  pending.set(key, { interactionId: value.interactionId, prompt, details, options, sent });
   if (textAnswer) textQuestion.set(thread.id, key);
+  return { sent, card };
 }
 
-// Renders one turn's AG-UI events in the Slack thread.
-async function render(thread: AnyThread, events: AsyncIterable<AgUiEvent>) {
-  const texts = new Map<string, string>();
-  const tools = new Map<string, { name: string; args: string; status?: { edit: (m: any) => Promise<unknown> } }>();
+// Colour for an answered card.
+const answerColor = (optionId?: string) =>
+  optionId === "approve" ? COLOR.approved : ["deny", "cancel", "reject"].includes(optionId ?? "") ? COLOR.denied : COLOR.answered;
+
+// ---------- one turn ----------
+
+// Renders one turn's AG-UI events in the Slack thread; the last card gets a footer (tools used · time).
+async function render(thread: AnyThread, events: AsyncIterable<AgUiEvent>, startedAt: number) {
+  const streams = new Map<string, { push: (t: string) => void; end: () => void; posting: Promise<unknown> }>();
+  const thinking = new Map<string, { text: string; started: number }>();
+  const tools = new Map<string, ToolEntry>();
+  const used: string[] = [];
+  let last: { sent: Sent; card: CardElement } | null = null;
 
   for await (const e of events as AsyncIterable<any>) {
     switch (e.type) {
-      case "TEXT_MESSAGE_START":
-        texts.set(e.messageId, "");
-        break;
-      case "TEXT_MESSAGE_CONTENT":
-        texts.set(e.messageId, (texts.get(e.messageId) ?? "") + (e.delta ?? ""));
-        break;
-      case "TEXT_MESSAGE_END": {
-        const text = texts.get(e.messageId)?.trim();
-        texts.delete(e.messageId);
-        if (text) await thread.post({ markdown: text });
+      // U2: reply text streams live into one Slack message.
+      case "TEXT_MESSAGE_START": {
+        const s = textStream();
+        streams.set(e.messageId, { ...s, posting: thread.post(s.iterable) });
         break;
       }
+      case "TEXT_MESSAGE_CONTENT":
+        streams.get(e.messageId)?.push(e.delta ?? "");
+        break;
+      case "TEXT_MESSAGE_END": {
+        const s = streams.get(e.messageId);
+        streams.delete(e.messageId);
+        s?.end();
+        await s?.posting;
+        break;
+      }
+
+      // U3: the model's reasoning as "Thought for Xs" + its last lines.
+      case "THINKING_TEXT_MESSAGE_START":
+        thinking.set(e.messageId, { text: "", started: Date.now() });
+        break;
+      case "THINKING_TEXT_MESSAGE_CONTENT": {
+        const t = thinking.get(e.messageId);
+        if (t) t.text += e.delta ?? "";
+        break;
+      }
+      case "THINKING_TEXT_MESSAGE_END": {
+        const t = thinking.get(e.messageId);
+        thinking.delete(e.messageId);
+        if (!t || !ux.showThinking || !t.text.trim()) break;
+        const lines = t.text.split(/\n+/).map((l) => l.trim()).filter(Boolean).slice(-3).map((l) => `> ${l.slice(0, 160)}`);
+        await thread.post({ markdown: `🧠 *Thought for ${((Date.now() - t.started) / 1000).toFixed(1)}s*\n${lines.join("\n")}` });
+        break;
+      }
+
+      // U1: tool call boxes (grey while running, green when done, red if failed).
       case "TOOL_CALL_START": {
         const name = String(e.toolCallName ?? "");
-        const entry: { name: string; args: string; status?: { edit: (m: any) => Promise<unknown> } } = { name, args: "" };
-        tools.set(e.toolCallId, entry);
-        // Bots send cards as tool calls; only AI tools get a status line.
-        const internal = name.startsWith("eve_");
-        const existing = statusLines.get(e.toolCallId);
-        if (existing) entry.status = existing;
-        else if (!isBot && ux.showToolStatus && name !== "render_ui" && !internal) {
-          entry.status = await thread.post(toolStatus(name, "running"));
-          statusLines.set(e.toolCallId, entry.status);
-        }
+        // Bots send cards as tool calls; Eve's internal tools (eve_*) and render_ui get no box.
+        const internal = name.startsWith("eve_") || name === "render_ui";
+        const kept = toolBoxes.get(e.toolCallId);
+        tools.set(e.toolCallId, { name, args: kept?.args ?? "", box: kept?.sent, show: !isBot && ux.showToolStatus && !internal });
+        if (!isBot && !internal) used.push(name);
         break;
       }
       case "TOOL_CALL_ARGS": {
@@ -100,51 +188,74 @@ async function render(thread: AnyThread, events: AsyncIterable<AgUiEvent>) {
         if (tool) tool.args += e.delta ?? "";
         break;
       }
+      case "TOOL_CALL_END": {
+        // Post the box once the input is complete, so it can show the input.
+        const tool = tools.get(e.toolCallId);
+        if (tool?.show && !tool.box) {
+          tool.box = await postCard(thread, toolBox(tool.name, "running", parse(tool.args)), COLOR.running);
+          toolBoxes.set(e.toolCallId, { sent: tool.box, args: tool.args });
+        }
+        break;
+      }
       case "TOOL_CALL_RESULT": {
         const tool = tools.get(e.toolCallId);
         if (!tool) break;
         const output = parse(e.content);
         const failed = !!output && typeof output === "object" && Object.keys(output).length === 1 && "outcome" in output;
-        await tool.status?.edit(toolStatus(tool.name, failed ? "failed" : "done"));
-        statusLines.delete(e.toolCallId);
-        if (failed || tool.name === "render_ui") break; // fixed mode: AI layouts are not drawn in Slack
+        await tool.box?.edit(toolBox(tool.name, failed ? "failed" : "done", parse(tool.args)), failed ? COLOR.failed : COLOR.done);
+        toolBoxes.delete(e.toolCallId);
+        if (failed || tool.name === "render_ui" || tool.name.startsWith("eve_")) break; // fixed mode: AI layouts are not drawn in Slack
         // Agent card by tool name; bots fall back to the generic card.
         const card = flightCard(tool.name, output) ?? (isBot ? genericCard(tool.name, output, settings.limits?.maxTableRows ?? 10) : null);
         if (card) {
           const actions = flightActions(tool.name, output);
           if (actions.length) card.children.push(sendButtons(actions));
-          await thread.post(card);
+          last = { sent: await postCard(thread, card, COLOR.accent), card };
         }
         break;
       }
+
       case "CUSTOM":
-        if (e.name === "approval_request") await ask(thread, e.value ?? {}, tools);
+        if (e.name === "approval_request") last = await ask(thread, e.value ?? {}, tools);
         break;
       case "RUN_ERROR":
         await thread.post("⚠️ Something went wrong. Please try again.");
         break;
     }
   }
+
+  // Close any text stream left open.
+  for (const s of streams.values()) { s.end(); await s.posting; }
+
+  // U1: footer on the last card — tools used in this turn and how long it took.
+  if (last && used.length) {
+    last.card.children.push(footer(used, Date.now() - startedAt));
+    await last.sent.edit(last.card).catch(() => {});
+  }
 }
 
 // Runs one turn (new message or answer) for this Slack thread and renders it.
 async function turn(thread: AnyThread, input: { message?: string; answer?: Answer; userId?: string }) {
+  const startedAt = Date.now();
   const threadId = `slack-${thread.id}`.replace(/[^A-Za-z0-9_-]/g, "-");
   const runId = crypto.randomUUID();
   if (ux.showThinking) await thread.startTyping("Working…").catch(() => {});
 
   if (isBot) {
-    await render(thread, runBotAgUi({ threadId, runId, message: input.message ?? "", answer: input.answer }));
+    await render(thread, runBotAgUi({ threadId, runId, message: input.message ?? "", answer: input.answer }), startedAt);
     return;
   }
   if (!routeCtx) throw new Error("Slack channel: no Eve route context yet");
   // Answers (button or typed text) resume the open question; anything else is a new message.
-  await render(thread, await runAiTurn(routeCtx, {
+  const events = await runAiTurn(routeCtx, {
     threadId, runId, uiMode: ux.ui, auth: slackAuth(input.userId),
     message: input.answer ? undefined : input.message ?? "",
     answer: input.answer,
-  }));
+  });
+  await render(thread, events, startedAt);
 }
+
+// ---------- Chat SDK bot ----------
 
 let bot: Chat | null = null;
 function getBot(): Chat {
@@ -175,7 +286,7 @@ function getBot(): Chat {
       textQuestion.delete(thread.id);
       pending.delete(key);
       const text = clean(message.text);
-      await open.edit(answeredCard({ prompt: open.prompt, details: open.details, answer: text, by: message.author.userId }));
+      await open.sent.edit(answeredCard({ prompt: open.prompt, details: open.details, answer: text, by: message.author.userId }), COLOR.answered);
       await turn(thread, { answer: { interactionId: open.interactionId, text }, userId: message.author.userId });
       return;
     }
@@ -202,7 +313,10 @@ function getBot(): Chat {
       pending.delete(key);
       textQuestion.delete(thread.id);
       const label = open.options.find((o) => o.id === optionId)?.label ?? optionId;
-      await open.edit(answeredCard({ prompt: open.prompt, details: open.details, answer: label, optionId, by: event.user.userId }));
+      await open.sent.edit(
+        answeredCard({ prompt: open.prompt, details: open.details, answer: label, optionId, by: event.user.userId }),
+        answerColor(optionId),
+      );
       await turn(thread, { answer: { interactionId: open.interactionId, optionId }, userId: event.user.userId });
     }
   });
