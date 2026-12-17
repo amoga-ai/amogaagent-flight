@@ -134,12 +134,18 @@ async function render(thread: AnyThread, events: AsyncIterable<AgUiEvent>, start
   const thinking = new Map<string, { text: string; started: number }>();
   const tools = new Map<string, ToolEntry>();
   const used: string[] = [];
+  let thoughtMs = 0;
+  let thoughtShown = false;
   let last: { sent: Sent; card: CardElement } | null = null;
 
   for await (const e of events as AsyncIterable<any>) {
     switch (e.type) {
       // U2: reply text streams live into one Slack message.
       case "TEXT_MESSAGE_START": {
+        if (ux.showThinking && thoughtMs > 0 && !thoughtShown) {
+          thoughtShown = true;
+          await thread.post({ markdown: `🧠 _Thought for ${(thoughtMs / 1000).toFixed(1)}s_` });
+        }
         const s = textStream();
         streams.set(e.messageId, { ...s, posting: thread.post(s.iterable) });
         break;
@@ -155,21 +161,16 @@ async function render(thread: AnyThread, events: AsyncIterable<AgUiEvent>, start
         break;
       }
 
-      // U3: the model's reasoning as "Thought for Xs" + its last lines.
+            // U3: the model's reasoning is timed, not shown (it can contain internal instructions).
       case "THINKING_TEXT_MESSAGE_START":
         thinking.set(e.messageId, { text: "", started: Date.now() });
         break;
-      case "THINKING_TEXT_MESSAGE_CONTENT": {
-        const t = thinking.get(e.messageId);
-        if (t) t.text += e.delta ?? "";
+      case "THINKING_TEXT_MESSAGE_CONTENT":
         break;
-      }
       case "THINKING_TEXT_MESSAGE_END": {
         const t = thinking.get(e.messageId);
         thinking.delete(e.messageId);
-        if (!t || !ux.showThinking || !t.text.trim()) break;
-        const lines = t.text.split(/\n+/).map((l) => l.trim()).filter(Boolean).slice(-3).map((l) => `> ${l.slice(0, 160)}`);
-        await thread.post({ markdown: `🧠 *Thought for ${((Date.now() - t.started) / 1000).toFixed(1)}s*\n${lines.join("\n")}` });
+        if (t) thoughtMs += Date.now() - t.started;
         break;
       }
 

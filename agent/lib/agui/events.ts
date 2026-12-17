@@ -2,6 +2,7 @@
 import { parseAnswers } from "eve/client";
 
 export const AI_UI_CONTEXT = "UI mode: ai. Show results with the render_ui tool.";
+export const FIXED_UI_CONTEXT = "UI mode: fixed. Never call render_ui; the app shows tool results as cards.";
 
 export type EveEvent = { type: string; data?: any };
 export type AgUiEvent = { type: string } & Record<string, unknown>;
@@ -142,7 +143,7 @@ export async function runAiTurn(
     signal?: AbortSignal;
   },
 ): Promise<AsyncGenerator<AgUiEvent>> {
-  const context = opts.uiMode === "ai" ? [AI_UI_CONTEXT] : undefined;
+  const context = [opts.uiMode === "ai" ? AI_UI_CONTEXT : FIXED_UI_CONTEXT];
   if (opts.answer) {
     const value = opts.answer.optionId ? { optionId: opts.answer.optionId } : { text: opts.answer.text ?? "" };
     const delivery = await ctx.from(opts.threadId).respond(parseAnswers([{ interactionId: opts.answer.interactionId, ...value }]), { auth: opts.auth, context });
