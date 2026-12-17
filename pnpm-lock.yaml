@@ -187,6 +187,9 @@ importers:
       '@chat-adapter/state-memory':
         specifier: 4.47.0
         version: 4.47.0(ai@7.0.173(zod@4.6.7))(supports-color@7.2.0)(zod@4.6.7)
+      '@chat-adapter/telegram':
+        specifier: 4.47.0
+        version: 4.47.0(ai@7.0.173(zod@4.6.7))(supports-color@7.2.0)(zod@4.6.7)
       '@opentelemetry/api':
         specifier: 1.9.1
         version: 1.9.1
@@ -302,6 +305,10 @@ packages:
 
   '@chat-adapter/state-memory@4.47.0':
     resolution: {integrity: sha512-iTaV3ZCOGgZhEaYlIScSjlVhtReLcaxQNk3R4XWytbRQiEU9xL4Eh/mH7URIwS1+r4Wyoh6Yy4NBvUwfy5lt2Q==}
+    engines: {node: '>=20'}
+
+  '@chat-adapter/telegram@4.47.0':
+    resolution: {integrity: sha512-FHDuc/mKdQ3DBfm22BCs9Hwtx8KeOhqADTGOrr5gKsHgxuIP4wA0qle1rYnzwF2iQu5OiM/1Y0xhZtQl0NoQEQ==}
     engines: {node: '>=20'}
 
   '@emnapi/core@2.0.0-beta.2':
@@ -1651,6 +1658,16 @@ snapshots:
 
   '@chat-adapter/state-memory@4.47.0(ai@7.0.173(zod@4.6.7))(supports-color@7.2.0)(zod@4.6.7)':
     dependencies:
+      chat: 4.47.0(ai@7.0.173(zod@4.6.7))(supports-color@7.2.0)(zod@4.6.7)
+    transitivePeerDependencies:
+      - ai
+      - supports-color
+      - workflow
+      - zod
+
+  '@chat-adapter/telegram@4.47.0(ai@7.0.173(zod@4.6.7))(supports-color@7.2.0)(zod@4.6.7)':
+    dependencies:
+      '@chat-adapter/shared': 4.47.0(ai@7.0.173(zod@4.6.7))(supports-color@7.2.0)(zod@4.6.7)
       chat: 4.47.0(ai@7.0.173(zod@4.6.7))(supports-color@7.2.0)(zod@4.6.7)
     transitivePeerDependencies:
       - ai

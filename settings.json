@@ -8,6 +8,7 @@
   "language": "en",
   "channels": {
     "web":   { "enabled": true, "ui": "fixed" },
-    "slack": { "enabled": true, "ui": "fixed", "showToolStatus": true, "showThinking": true, "accent": "#7c3aed" }
+    "slack": { "enabled": true, "ui": "fixed", "showToolStatus": true, "showThinking": true, "accent": "#7c3aed" },
+    "telegram": { "enabled": true, "ui": "fixed", "showToolStatus": true, "showThinking": true }
   }
 }
